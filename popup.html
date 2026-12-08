@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<style>
+  :root{
+    --ink:#1a2233; --ink2:#5b6478; --mut:#8a93a6;
+    --line:#e6e9f0; --line2:#eef1f7; --soft:#f6f8fc;
+    --blue:#2f6bed; --blue-soft:#eef2fb;
+    --ok:#16a34a; --err:#dc2626; --err-soft:#fdf0f0;
+    /* Цвет Lamoda — её фирменный чёрный. Холодный уклон (не чистый #000):
+       на белом попапе он читается как ВЫБРАННЫЙ цвет, а не как провал. */
+    --lam:#111114; --lam2:#2b2b33; --lam-soft:#f0f0f3;
+  }
+  *{box-sizing:border-box}
+  body{font:13px/1.4 -apple-system, system-ui, sans-serif; width:360px; margin:0; color:var(--ink); background:#fff}
+  [hidden]{display:none !important}
+
+  /* Шапка с вкладками не прокручивается: ярлыки обязаны быть на месте всегда */
+  .head{padding:12px 14px 0; border-bottom:1px solid var(--line)}
+  .ttl{display:flex; align-items:baseline; gap:8px; margin-bottom:10px}
+  h1{font-size:15px; margin:0; font-weight:600}
+  .ver{margin-left:auto; font-size:10.5px; color:var(--mut)}
+  .tabs{display:flex; gap:4px}
+  .tab{flex:1; padding:9px 4px 10px; background:none; border:0; margin-bottom:-1px;
+       font:600 12.5px/1.2 inherit; color:var(--ink2); cursor:pointer;
+       border-bottom:2px solid transparent}
+  .tab:hover{color:var(--blue)}
+  .tab:focus-visible{outline:2px solid var(--blue); outline-offset:-2px; border-radius:4px}
+  .tab[aria-selected="true"]{color:var(--blue); border-bottom-color:var(--blue)}
+  /* Вкладка площадки покрашена в ЕЁ цвет: WB-разделы остаются синими, и по
+     цвету видно, куда ты попал, ещё до чтения ярлыка. */
+  .tab.lam{display:flex; align-items:center; justify-content:center; gap:6px}
+  .tab.lam:hover{color:var(--lam)}
+  .tab.lam[aria-selected="true"]{color:var(--lam); border-bottom-color:var(--lam)}
+  .tab.lam .d{width:7px; height:7px; border-radius:50%; background:var(--lam); flex:none; opacity:.35}
+  .tab.lam[aria-selected="true"] .d{opacity:1}
+  button.act.lamb{background:var(--lam)}
+  button.act.lamb.ghost{background:var(--lam-soft); color:var(--lam)}
+  button.act.lamb:focus-visible{outline-color:var(--lam)}
+
+  /* 520 + шапка ≈ 600 — предел попапа Chrome. */
+  .body{max-height:520px; overflow-y:auto; padding:2px 14px 14px}
+
+  label{display:block; font-size:11px; color:var(--ink2); margin:8px 0 3px;
+        text-transform:uppercase; letter-spacing:.04em}
+  input{width:100%; padding:7px 9px; border:1px solid var(--line); border-radius:7px;
+        font-size:12.5px; font-family:inherit; color:var(--ink); background:#fff}
+  input:focus-visible{outline:2px solid var(--blue); outline-offset:0; border-color:var(--blue)}
+  button.act{margin-top:12px; width:100%; padding:9px; background:var(--blue); color:#fff;
+             border:0; border-radius:8px; font:600 13px/1.2 inherit; cursor:pointer}
+  button.act.ghost{background:var(--blue-soft); color:var(--blue); margin-top:8px}
+  button.act:disabled{opacity:.55; cursor:default}
+  button.act:focus-visible{outline:2px solid var(--blue); outline-offset:2px}
+  .note{font-size:11px; color:var(--mut); margin:8px 0 0}
+  .row{display:flex; gap:6px; align-items:flex-end}
+  .row input{flex:1}
+  .row button.act{margin-top:0; width:auto; padding:8px 12px; white-space:nowrap}
+
+  /* Строка шага: что снято, когда, как часто идёт само — и причина, если не вышло */
+  .st{display:flex; gap:9px; align-items:flex-start; padding:9px 10px;
+      background:var(--soft); border-radius:8px; margin-top:8px}
+  .st.bad{background:var(--err-soft)}
+  .led{width:7px; height:7px; border-radius:50%; margin-top:5px; flex:none; background:var(--ok)}
+  .st.bad .led{background:var(--err)}
+  .st.idle .led{background:var(--line)}
+  .stt{min-width:0}
+  .k{font-size:11px; color:var(--ink2); text-transform:uppercase; letter-spacing:.04em}
+  .v{font-size:12px; font-weight:600; overflow-wrap:anywhere}
+  .when{font-size:10.5px; color:var(--mut); margin-top:1px}
+  .fix{font-size:11px; color:var(--err); margin-top:3px; font-weight:500}
+
+  .rule{margin:8px 0 0; padding-top:10px; border-top:1px solid var(--line2);
+        font:600 11px/1 inherit; color:var(--ink2); text-transform:uppercase; letter-spacing:.05em}
+  .out{margin-top:10px; padding:9px 10px; background:var(--soft); border-radius:8px;
+       font:400 10.5px/1.45 ui-monospace, Menlo, Consolas, monospace; color:var(--ink2);
+       white-space:pre-wrap; word-break:break-all; max-height:240px; overflow:auto}
+  summary{cursor:pointer; font-size:11.5px; color:var(--ink2); padding:4px 0}
+  summary:hover{color:var(--blue)}
+
+  #status{padding:0 14px 12px; font-size:12px}
+  #status:empty{display:none}
+  .ok{color:var(--ok)} .err{color:var(--err)}
+</style>
+</head>
+<body>
+
+<div class="head">
+  <div class="ttl">
+    <h1>data-marker</h1>
+    <span class="ver" id="ver"></span>
+  </div>
+  <div class="tabs" role="tablist" aria-label="Разделы плагина">
+    <button class="tab" type="button" role="tab" id="b-run" aria-controls="t-run" aria-selected="true">Обновить</button>
+    <button class="tab" type="button" role="tab" id="b-cfg" aria-controls="t-cfg" aria-selected="false">Настройка</button>
+    <!-- Вкладку Lamoda открывает СЕРВЕР (признак lamoda в /api/ext/profile), а не
+         сам плагин: иначе её показал бы себе любой, кто поправил настройки
+         расширения у себя в браузере. Не ответил — ярлыка нет. -->
+    <button class="tab lam" type="button" role="tab" id="b-lam" aria-controls="t-lam" aria-selected="false" hidden><span class="d"></span>Lamoda</button>
+  </div>
+</div>
+
+<div class="body">
+
+  <!-- ── Обновить: одна кнопка и состояние каждого шага ─────────────── -->
+  <section id="t-run" role="tabpanel" aria-labelledby="b-run">
+    <button class="act" id="runAll" type="button" style="margin-top:12px">Обновить всё сейчас</button>
+    <p class="note">Обычно нажимать не нужно: всё идёт само. Работает в фоне — попап можно закрыть.</p>
+    <div id="steps"></div>
+  </section>
+
+  <!-- ── Настройка: заполняется один раз, плюс наши инструменты ─────── -->
+  <section id="t-cfg" role="tabpanel" aria-labelledby="b-cfg" hidden>
+    <!-- Поля «Адрес сервиса» здесь нет намеренно. Другой адрес плагин всё
+         равно бы не открыл: хосты прибиты в host_permissions манифеста, а
+         разрешение на новый домен ставится только переустановкой расширения.
+         То есть поле умело ровно одно значение — то, что и так стоит по
+         умолчанию, — и лишь давало повод вписать туда неработающее. -->
+    <label for="key">Ключ приёма (из Настроек сервиса)</label>
+    <input id="key" placeholder="вставьте ключ">
+    <label for="cabinet">Название кабинета</label>
+    <input id="cabinet" placeholder="название вашего кабинета">
+    <button class="act" id="save" type="button">Сохранить</button>
+
+    <!-- Наши инструменты (разборы, страница продавца, Lamoda) видит только наш
+         кабинет. Решает СЕРВЕР по ключу приёма (/api/ext/profile), а не сам
+         плагин: иначе владельцем объявлял бы себя любой, кто поправил настройки
+         расширения у себя в браузере. Не ответил — блок остаётся скрытым:
+         показать клиенту наши инструменты хуже, чем не показать их себе. -->
+    <div class="pro" id="pro" hidden>
+      <div class="rule">Документация WB API</div>
+      <button class="act ghost" id="apiDocsBtn" type="button">Разрешить доступ и собрать сейчас</button>
+      <div class="out" id="apiDocsOut" style="display:none"></div>
+
+    </div>
+  </section>
+
+
+  <!-- ── Lamoda: отчёты из личного кабинета ─────────────────────────── -->
+  <!-- Своя вкладка, а не свёрнутый блок в «Настройке»: отчёты возят раз в
+       месяц, но когда возят — это четыре кнопки подряд, и лазить за ними в
+       конец чужой вкладки незачем. Ярлык показывает сервер по признаку
+       lamoda; клиенту его нет вовсе. -->
+  <section id="t-lam" role="tabpanel" aria-labelledby="b-lam" hidden>
+        <p class="note">Отчёта комиссионера и расшифровки услуг нет ни в одном методе API Lamoda — только в личном кабинете. Плагин заходит туда под вашей сессией и приносит их в сервис.</p>
+
+    <label for="lamUrl">Адрес раздела с документами — вставьте из адресной строки</label>
+    <input id="lamUrl" placeholder="https://…lamoda.ru/… (раздел «Отчеты и финансовые документы»)">
+    <button class="act lamb" id="lamSave" type="button">Сохранить адрес</button>
+    <p class="note">Адрес не зашит намеренно: у Lamoda он меняется, а зашитый ломается молча. Доступ к домену спрашивают кнопки ниже — до этого плагин туда не ходит.</p>
+
+    <button class="act ghost lamb" id="lamProbe" type="button">Проверить раздел</button>
+    <button class="act ghost lamb" id="lamPull" type="button">Забрать отчёты</button>
+    <div class="st"><i class="led idle"></i><div class="stt"><div class="v" id="lamsync">Отчёты Lamoda: ещё не забирались</div></div></div>
+    <button class="act ghost lamb" id="lamAskSvc" type="button">Разобрать расшифровку услуг</button>
+    <p class="note">Файла расшифровки в кабинете нет — он формируется по запросу. Кнопка нажимает «Скачать» у архива за прошлый месяц: ничего не удаляет, но просит Lamoda собрать ваш документ.</p>
+    <div class="out" id="lamOut" style="display:none"></div>
+  </section>
+
+</div>
+
+<div id="status"></div>
+<script src="popup.js"></script>
+</body>
+</html>
